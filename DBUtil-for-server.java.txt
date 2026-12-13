@@ -1,0 +1,58 @@
+package util;
+
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.SQLException;
+
+// The single place where the project opens a connection to MySQL. Every
+// DAO calls DBUtil.getConnection(), so the address and the password are
+// written only once and are easy to change.
+public class DBUtil {
+
+    // On a server the connection details arrive as environment variables.
+    // When they are missing - which is the case in Eclipse at home - the
+    // value written after the comma is used, so the project still runs
+    // locally with no change at all.
+    private static final String HOST = env("DB_HOST", "localhost");
+    private static final String PORT = env("DB_PORT", "3306");
+    private static final String NAME = env("DB_NAME", "campusgo");
+    private static final String USER = env("DB_USER", "root");
+    // put your own MySQL password here
+    private static final String PASSWORD = env("DB_PASSWORD", "123456");
+
+    // The JDBC URL, piece by piece:
+    //   jdbc:mysql://          the driver to use
+    //   host:port              where the MySQL server runs
+    //   /name                  the database inside that server
+    //   useSSL=false           no encryption; fine on one computer
+    //   allowPublicKeyRetrieval=true   needed by MySQL 8 with this driver
+    //   characterEncoding=UTF-8        so Chinese characters are not broken
+    //   serverTimezone=...     without it MySQL 8 refuses the connection
+    private static final String URL = "jdbc:mysql://" + HOST + ":" + PORT + "/" + NAME
+            + "?useSSL=false&allowPublicKeyRetrieval=true"
+            + "&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai";
+
+    // reads one environment variable, or gives back the value for home use
+    private static String env(String key, String fallback) {
+        String value = System.getenv(key);
+        return (value == null || value.isEmpty()) ? fallback : value;
+    }
+
+    // A static block runs once, the first time the class is used. It loads
+    // the driver class from mysql-connector-j.jar; loading it is what
+    // registers the driver with DriverManager.
+    static {
+        try {
+            Class.forName("com.mysql.cj.jdbc.Driver");
+        } catch (ClassNotFoundException e) {
+            throw new RuntimeException("MySQL driver not found in WEB-INF/lib", e);
+        }
+    }
+
+    // Opens a new connection. The caller must close it, which is why every
+    // DAO uses try (Connection con = DBUtil.getConnection()) { ... }:
+    // that form closes the connection by itself, even if an error happens.
+    public static Connection getConnection() throws SQLException {
+        return DriverManager.getConnection(URL, USER, PASSWORD);
+    }
+}
